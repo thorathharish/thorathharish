@@ -29,9 +29,9 @@ Technologies below appear in source code or configuration in the repositories on
 | Area | |
 |---|---|
 | **Languages** | Python · TypeScript · SQL · HCL |
-| **AI / LLM** | LangGraph · LangChain · tool calling · RAG (ChromaDB) · MCP · OPA-gated agent actions · LLM-as-judge evals · Anthropic / OpenAI / Groq / Gemini / xAI |
+| **AI / LLM** | LangGraph · LangChain · ReAct agents · tool calling · parallel graph orchestration · human-in-the-loop interrupts · RAG (ChromaDB) · structured output · input/output guardrails · MCP · OPA-gated agent actions · LLM-as-judge evals · Anthropic / OpenAI / Groq / Gemini / xAI / OpenRouter |
 | **ML / MLOps** | XGBoost · scikit-learn · MLflow · DVC · Evidently · Feast · Vertex AI Pipelines |
-| **Backend** | FastAPI · Express · WebSockets · SQLAlchemy (async) · Pydantic · JWT · PostgreSQL · Redis · SQLite |
+| **Backend** | FastAPI · Express · WebSockets · SSE streaming · SQLAlchemy (async) · Pydantic · JWT · PostgreSQL · Redis · SQLite |
 | **Cloud & Infra** | GCP (Cloud Run, GKE Autopilot, Artifact Registry, GCS, Workload Identity) · Terraform · Docker · Kubernetes · Helm |
 | **DevOps** | GitHub Actions · ArgoCD · Argo Rollouts · GitOps · Prometheus · Grafana · Open Policy Agent |
 | **Frontend** | React · Next.js · TanStack Start · Vite · Tailwind · Chart.js · Vercel · Cloudflare Workers |
@@ -59,49 +59,45 @@ Terraform → GCP · Artifact Registry → ArgoCD app-of-apps → Helm
 
 ---
 
-### [PlatformPilot — Agentic SRE](https://github.com/thorathharish/platformpilot-agentic-sre)
+### [Research Agent — Parallel Multi-Source Research](https://github.com/thorathharish/Research-Agent)
 
-An LLM agent that investigates Kubernetes incidents using read-only tools, then requires policy approval and a human sign-off before it changes anything.
+A LangGraph agent that researches a question across Google, Bing and Reddit concurrently, reads the threads worth reading, and synthesises one grounded answer — streamed live to the browser as each stage lands.
 
-**The problem.** An agent with cluster credentials is a liability. The interesting engineering isn't getting the model to call `kubectl` — it's constraining what happens next.
+**The problem.** A single search returns SEO listicles. The useful answer is usually split: specs sit on the open web, honest long-term opinions sit in Reddit comment threads. Querying those serially triples the wait for no benefit.
 
-**What I built.** A LangGraph graph: a planner drafts an approach, an executor runs a bounded tool-calling loop over 12 tools, a critic reviews the findings, and an Open Policy Agent gate evaluates the proposed action against a Rego policy before a human approval step. Ten tools are read-only (pod state, logs, events, node metrics, Prometheus, Loki); two mutate and are gated.
+**What I built.** Two fan-out/fan-in stages in a `StateGraph`. Three searches run in parallel, join at a filter step where a cheap model with Pydantic structured output picks which Reddit threads carry substance, then fan out again so each source is analysed in its own context before synthesis. `server.py` streams the run over SSE, bridging the synchronous graph to the async response through a thread pool and `call_soon_threadsafe`, with a 15s heartbeat so long dataset polls don't drop the connection.
 
-```
-planner → executor (tool loop, max 5) → critic → OPA gate → human approval → apply
-```
+**Stack** — LangGraph · LangChain · OpenAI · Bright Data · FastAPI · SSE
 
-**Stack** — LangGraph · LangChain · FastAPI · Open Policy Agent (Rego) · Kubernetes · Streamlit · Docker Compose · Groq / OpenAI / Anthropic / Gemini
-
-**Why it's interesting** — the policy layer is a real Rego document with namespace allow-lists, protected-namespace denials, and a risk tier, not a prompt instruction. There's also an evaluation harness that scores agent runs with an LLM judge across correctness, safety, completeness, and clarity. The README documents where the guardrails are still incomplete.
+**Why it's interesting** — the model tiering is deliberate: four of five LLM calls run on `gpt-4o-mini`, and `gpt-4o` is spent once, on the synthesis step where reconciling conflicting sources actually changes the answer. Analysing each source separately stops a verbose source crowding out a better one.
 
 ---
 
-### [SkySecure HR Agent](https://github.com/thorathharish/skysecure-hr-agent)
+### [Email Agent — Guardrails & Human Approval](https://github.com/thorathharish/Email-Agent)
 
-A recruitment pipeline built as five LangGraph agents behind a FastAPI backend — résumé scoring, technical interview, HR screening, scheduling, and a grounded chatbot.
+An email drafting system where the model never gets the last word: every draft passes input screening, priority classification and output validation, and anything above routine stops at a human approver.
 
-**The problem.** Recruitment is a stateful, multi-stage workflow with humans in the middle. A single prompt doesn't model it; each stage needs its own state, its own persistence, and its own failure behaviour.
+**The problem.** Letting an LLM write outbound email is easy. Letting it *send* is the part that needs engineering — the request may carry data that shouldn't leave the building, the draft may come back with a card number, or the message may simply be one a person should sign off on.
 
-**What I built.** Five `StateGraph` agents, each with an explicit node graph and typed state. An ATS agent parses résumés and scores them against a weighted rubric of semantic similarity, skill match, and experience. A live interview runs over a WebSocket with per-question deadlines. A chatbot answers pipeline questions grounded in database context. Retrieval runs on ChromaDB with sentence-transformer embeddings, and outbound email is idempotent via a deduplication key.
+**What I built.** A LangGraph workflow with layered guardrails. A deterministic keyword block runs first and can't be prompt-engineered around; then an LLM screener for PII, confidential content and threats; then a regex fallback so screening degrades rather than disappearing when the model call fails. Output is scanned for credentials and length bounds, sending the graph back to regenerate up to three times. The human step is a real `interrupt()` — the run suspends with its state in a checkpointer and resumes via `Command(resume=...)`, rather than being re-run once someone approves.
 
-**Stack** — LangGraph · FastAPI · WebSockets · SQLAlchemy (async) · ChromaDB · MCP · Anthropic / OpenAI · SQLite
+**Stack** — LangGraph · LangChain · FastAPI · OpenRouter
 
-**Why it's interesting** — the ATS scoring is explicit and auditable rather than a single "rate this candidate" call, and every stage transition is persisted as a pipeline event. Also ships an MCP server exposing the pipeline as tools.
+**Why it's interesting** — priority classification runs rules before the LLM, because that decision determines *who* must approve: routine auto-sends, operational needs a team lead, anything legal or HR-shaped needs a manager. Routing that carries authority should be auditable, not inferred.
 
 ---
 
-### [SERA Intelligence Platform](https://github.com/thorathharish/client-project)
+### [SQL Agent — Retrieval-Augmented Text-to-SQL](https://github.com/thorathharish/SQL-agent)
 
-A real-time behavioural anomaly monitoring platform — synthetic event streams across four domains, scored by a sliding-window entropy engine and streamed to a React dashboard.
+Ask a sales question in plain English, get the SQL, the rows, a chart and a written answer — with retrieval over schema documentation so the model knows what the columns mean.
 
-**The problem.** Detecting that an entity's behaviour has changed, without a labelled dataset telling you what "changed" looks like.
+**The problem.** Text-to-SQL fails predictably: the model sees column names but not their meaning. It doesn't know revenue is `UnitPrice * Quantity * (1 - Discount)`, or which of two date columns is the sale.
 
-**What I built.** A Shannon-entropy engine over a rolling window per entity, flagging entities whose entropy z-score spikes against their own history. A FastAPI backend with API-key middleware, per-client rate limiting, and authenticated WebSocket streaming to a React 19 dashboard, all behind an nginx-proxied Docker Compose stack with PostgreSQL.
+**What I built.** Plain-English schema docs and a business glossary embedded into ChromaDB and retrieved per question, prepended to the prompt before any SQL is written. Generated SQL passes a read-only guard that rejects anything which isn't a single `SELECT`/`WITH` — the prompt asks for SELECT, but a code-level check is what actually prevents a destructive generation. Results render as a table plus a Plotly chart in a Next.js UI.
 
-**Stack** — FastAPI · PostgreSQL (async) · React 19 · Vite · WebSockets · Docker Compose · nginx · pytest
+**Stack** — LangChain · ChromaDB · OpenAI · FastAPI · Next.js · Plotly
 
-**Why it's interesting** — the API hardening is tested rather than assumed: the suite covers auth rejection, WebSocket authentication, rate-limit behaviour, and middleware ordering. All data is synthetic, and the platform ships with a research-stage PyTorch stack that is clearly separated from the live prediction path.
+**Why it's interesting** — it ships as a chain rather than a ReAct agent, and the README says so and explains why: for single-turn text-to-SQL the reasoning loop spent extra calls rediscovering a schema that already fits in the prompt. The original agent prototype is kept in the repo for the comparison.
 
 ---
 
@@ -119,23 +115,16 @@ A point-of-sale and inventory system for a retail pharmacy — keyboard-driven b
 
 ---
 
-### [iTechie — Engineering Site](https://github.com/thorathharish/Freelance-UI)
+## Other Work
 
-A deployed Next.js 16 marketing site — [live](https://freelance-ui-neon.vercel.app).
-
-Built around a design-token system feeding CSS custom properties, with accessibility treated as a requirement rather than a pass: a skip link, labelled landmark regions, and `useReducedMotion()` gating every animation so the whole site degrades cleanly for users who ask for less motion.
-
-**Stack** — Next.js 16 · React 19 · Tailwind v4 · Framer Motion · TypeScript · Vercel
-
----
-
-### [Boutique](https://github.com/thorathharish/Boutique)
-
-A responsive storefront landing page on TanStack Start, deployed to Cloudflare Workers.
-
-Includes a hand-written drag-scroll carousel with pointer tracking and scroll-affordance state, and a content model that resolves six occasions across three audiences to eighteen curated images from a single interaction surface.
-
-**Stack** — TanStack Start · React 19 · Tailwind v4 · TypeScript · Cloudflare Workers
+| Project | What it is |
+|---|---|
+| [PlatformPilot — Agentic SRE](https://github.com/thorathharish/platformpilot-agentic-sre) | LangGraph agent that investigates Kubernetes incidents with read-only tools, then gates every mutating action behind an Open Policy Agent Rego policy and a human sign-off |
+| [SkySecure HR Agent](https://github.com/thorathharish/skysecure-hr-agent) | Recruitment pipeline as five LangGraph agents — résumé scoring, WebSocket technical interviews, ChromaDB retrieval, MCP tool server |
+| [SERA Intelligence Platform](https://github.com/thorathharish/client-project) | Real-time behavioural anomaly monitoring — per-entity entropy scoring, authenticated WebSocket streaming, React 19 dashboard |
+| [Search AI Agent](https://github.com/thorathharish/Search-AI-Agent) | ReAct agent that searches the web and opens the pages it finds, converting HTML to Markdown so it reads content rather than snippets |
+| [iTechie](https://github.com/thorathharish/Freelance-UI) | Deployed Next.js 16 site — [itechie.in](https://itechie.in/) — design-token system, reduced-motion gating on every animation |
+| [Boutique](https://github.com/thorathharish/Boutique) | Storefront landing page on TanStack Start with a hand-written drag-scroll carousel, deployed to Cloudflare Workers |
 
 ---
 
