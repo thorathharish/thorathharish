@@ -31,10 +31,10 @@ Technologies below appear in source code or configuration in the repositories on
 | **Languages** | Python · TypeScript · SQL · HCL |
 | **AI / LLM** | LangGraph · LangChain · tool calling · RAG (ChromaDB) · MCP · OPA-gated agent actions · LLM-as-judge evals · Anthropic / OpenAI / Groq / Gemini / xAI |
 | **ML / MLOps** | XGBoost · scikit-learn · MLflow · DVC · Evidently · Feast · Vertex AI Pipelines |
-| **Backend** | FastAPI · WebSockets · SQLAlchemy (async) · Pydantic · PostgreSQL · Redis · SQLite |
+| **Backend** | FastAPI · Express · WebSockets · SQLAlchemy (async) · Pydantic · JWT · PostgreSQL · Redis · SQLite |
 | **Cloud & Infra** | GCP (Cloud Run, GKE Autopilot, Artifact Registry, GCS, Workload Identity) · Terraform · Docker · Kubernetes · Helm |
 | **DevOps** | GitHub Actions · ArgoCD · Argo Rollouts · GitOps · Prometheus · Grafana · Open Policy Agent |
-| **Frontend** | React · Next.js · TanStack Start · Tailwind · Vercel · Cloudflare Workers |
+| **Frontend** | React · Next.js · TanStack Start · Vite · Tailwind · Chart.js · Vercel · Cloudflare Workers |
 
 ---
 
@@ -102,6 +102,20 @@ A real-time behavioural anomaly monitoring platform — synthetic event streams 
 **Stack** — FastAPI · PostgreSQL (async) · React 19 · Vite · WebSockets · Docker Compose · nginx · pytest
 
 **Why it's interesting** — the API hardening is tested rather than assumed: the suite covers auth rejection, WebSocket authentication, rate-limit behaviour, and middleware ordering. All data is synthetic, and the platform ships with a research-stage PyTorch stack that is clearly separated from the live prediction path.
+
+---
+
+### [MediBill Pro — Pharmacy POS & Inventory](https://github.com/thorathharish/medibill-pro)
+
+A point-of-sale and inventory system for a retail pharmacy — keyboard-driven billing, transactional stock deduction, GST invoicing, and role-based access control.
+
+**The problem.** A pharmacy counter needs speed and correctness at once. Every second spent reaching for a mouse costs throughput, and a sale that writes a bill but fails to deduct stock silently corrupts inventory.
+
+**What I built.** A keyboard-first billing screen with debounced medicine autocomplete and full cart entry from the keyboard. Bill creation, line-item insertion, and stock deduction run inside a single transaction with rollback. The server re-prices every line from the catalogue and bounds the client-supplied discount, so browser state can never become the billed amount. Two roles are enforced by middleware server-side and mirrored in client route guards. Invoices render to PDF in the browser with an embedded Unicode font so the ₹ glyph survives.
+
+**Stack** — React 18 · Vite · Express · SQLite (sql.js) · JWT · Chart.js · jsPDF · exceljs
+
+**Why it's interesting** — the domain constraints drive the design: `bill_items` denormalises medicine name and batch so a reprinted invoice shows what was actually sold rather than what the catalogue says today, and sql.js was chosen over `better-sqlite3` so installation needs no native build toolchain on a shop machine. The README documents where the boundaries are, including the ones I would fix before real deployment.
 
 ---
 
