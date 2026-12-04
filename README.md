@@ -10,15 +10,15 @@ Most of my work sits where AI meets production concerns: how an agent's actions 
 
 ## What I Work On
 
-**Agentic AI** — LangGraph state machines, tool-calling loops, policy-gated actions, human approval gates, LLM-as-judge evaluation, multi-provider abstraction
+**Agentic AI** : LangGraph state machines, tool-calling loops, policy-gated actions, human approval gates, LLM-as-judge evaluation, multi-provider abstraction
 
-**Backend Systems** — FastAPI services, REST + WebSocket APIs, async SQLAlchemy, request authentication, rate limiting, idempotent side effects
+**Backend Systems** : FastAPI services, REST + WebSocket APIs, async SQLAlchemy, request authentication, rate limiting, idempotent side effects
 
-**MLOps** — training pipelines, experiment tracking, model registries, data versioning, drift detection, automated retraining
+**MLOps** : training pipelines, experiment tracking, model registries, data versioning, drift detection, automated retraining
 
-**Cloud & Platform** — Terraform-provisioned GCP, Kubernetes, Helm, GitOps delivery with ArgoCD, progressive rollouts gated on live metrics
+**Cloud & Platform** : Terraform-provisioned GCP, Kubernetes, Helm, GitOps delivery with ArgoCD, progressive rollouts gated on live metrics
 
-**Product Engineering** — React and Next.js interfaces, design token systems, accessibility, deployment to Vercel and Cloudflare Workers
+**Product Engineering** : React and Next.js interfaces, design token systems, accessibility, deployment to Vercel and Cloudflare Workers
 
 ---
 
