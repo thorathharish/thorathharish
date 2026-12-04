@@ -162,5 +162,6 @@ Agentic system design and evaluation · LLM gateway patterns and cost observabil
 
 ## Contact
 
-**Portfolio** — [itechie.in](https://itechie.in/)
-**GitHub** — [@thorathharish](https://github.com/thorathharish)
+**LinkedIn** : [@harish-shankar-thorath]([https://itechie.in/](https://www.linkedin.com/in/harish-shankar-thorath-7b776722a/))
+**GitHub** : [@thorathharish](https://github.com/thorathharish)
+
